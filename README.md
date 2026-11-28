@@ -1,8 +1,10 @@
 # BloodConnect API
 
-BloodConnect is a REST API that manages blood donation requests, donor offers, and user accounts. Any registered user can both create blood requests and donate blood to other users. The system automatically identifies eligible users when a new request is created and generates donation offers based on matching criteria
+BloodConnect is a REST API that manages blood donation requests, donor offers, and user accounts. A registered user
+(role: USER) 
+can both create blood requests and donate blood to other users. The system automatically identifies eligible users when a new request is created and generates donation offers based on matching criteria
 
-The project demonstrates backend engineering concepts including **JWT Authentication**, **Spring Security**, **Role-Based Access Control (RBAC)**, **Regex-powered search**, **Global Exception Handling**, **REST API design**, **data aggregation**, and **Dockerized deployment**.
+The project demonstrates backend engineering concepts including **JWT Authentication**, **Spring Security**, **Role-Based Access Control (RBAC)**, **Global Exception Handling**, **REST API design**, and **Dockerized deployment**.
 
 ---
 
@@ -102,9 +104,9 @@ Supported roles:
 Examples:
 
 | Endpoint             | USER | ADMIN |
-| -------------------- | ---- | ----- |
+| -------------------- | ---- |-------|
 | Register/Login       | Yes  | Yes   |
-| Create Blood Request | Yes  | Yes   |
+| Create Blood Request | Yes  | No    |
 | Update Own Profile   | Yes  | Yes   |
 | View Dashboard       | Yes  | Yes   |
 | Manage Users         | No   | Yes   |
@@ -193,7 +195,7 @@ A+
 O-
 ```
 
-Regex and pattern matching enable case-insensitive partial searches without requiring users to enter exact values.
+Search by username, city, or blood group using partial, case-insensitive matching. For example, mee matches Meena, and hyd matches Hyderabad. Implemented with LOWER(column) LIKE LOWER(CONCAT(:query, '%')) in Spring Data JPA.
 
 This greatly improves usability compared to exact SQL equality matching.
 
@@ -238,6 +240,37 @@ This approach aligns with REST best practices:
 
 ---
 
+## Pagination
+
+List and search endpoints return results in pages instead of loading every record at once. By default, each response returns 10 records from the first page.
+
+| Parameter | Description | Default |
+|---|---|---|
+| `page` | Page number (starts at 0) | `0` |
+| `size` | Records per page | `10` |
+
+Example request:
+
+```
+GET /users/search?query=Hyderabad&page=0&size=10
+```
+
+Example response:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 10,
+  "totalElements": 42,
+  "totalPages": 5
+}
+```
+
+Pagination is handled in the database query using Spring Data JPA's `Pageable`, so only the requested page is fetched. A page with no results returns `200 OK` with an empty `content` array.
+
+---
+
 # Administrative Statistics
 
 The administrator dashboard aggregates application-wide metrics directly from the database.
@@ -258,17 +291,21 @@ Example response:
   "criticalRequests": 5,
   "groupByAge": {
     "22": 80,
-    "18": 45
+    "18": 45,
+    "25": 27
   },
   "groupByBlood": {
-    "O+": 120,
-    "A+": 200,
-    "AB-": 180
+    "O+": 15,
+    "A+": 40,
+    "AB-": 19,
+    "B+": 35,
+    "AB+": 31,
+    "O-": 12
   }
 }
 ```
 
-The analytics layer uses optimized aggregation queries to minimize database round trips while providing administrators with a real-time overview of platform activity.
+The dashboard calculates statistics with database queries (COUNT and GROUP BY) instead of loading all records into memory. Results reflect current data on every request
 
 ---
 
@@ -292,8 +329,8 @@ Example response:
 
 ```json
 {
-  "status": "error",
-  "code": "404",
+  "statusCode": "404",
+  "error": "RESOURCE_NOT_FOUND",
   "message": "Blood request not found.",
   "timestamp": "2026-07-31T12:45:10"
 }
