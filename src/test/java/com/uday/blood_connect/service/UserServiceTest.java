@@ -1,11 +1,14 @@
 package com.uday.blood_connect.service;
 
+import com.uday.blood_connect.dto.request.PasswordDTO;
+import com.uday.blood_connect.dto.request.UpdateUserDTO;
 import com.uday.blood_connect.dto.response.UserResponseDTO;
-import com.uday.blood_connect.dto.response.UserStatsDTO;;
+import com.uday.blood_connect.dto.response.UserStatsDTO;
 import com.uday.blood_connect.entity.User;
 import com.uday.blood_connect.enums.*;
 import com.uday.blood_connect.exception.ResourceEmptyException;
 import com.uday.blood_connect.exception.ResourceNotFoundException;
+import com.uday.blood_connect.exception.UserAlreadyExistsException;
 import com.uday.blood_connect.repository.BloodRequestRepository;
 import com.uday.blood_connect.repository.DonationOfferRepository;
 import com.uday.blood_connect.repository.UserRepository;
@@ -18,7 +21,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,8 +42,150 @@ class UserServiceTest {
     @Mock
     private BloodRequestRepository bloodRequestRepository;
 
+    @Mock
+    private BCryptPasswordEncoder passwordEncoder;
+
     @InjectMocks
     private UserService userService;
+
+    @Test
+    void updateUserDetails_WhenUserExists_ThenUpdate() {
+        User user = createValidUser();
+        UpdateUserDTO updateDTO = new UpdateUserDTO(
+                "Raju Kumar",
+                "newemail@gmail.com",
+                "9876543211",
+                28,
+                BloodGroup.A_POS,
+                "Hyderabad",
+                "Madhapur",
+                false,
+                LocalDate.of(2024, 1, 15)
+        );
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.existsByEmail(updateDTO.email())).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserResponseDTO updatedUser = userService.updateUserDetails(user.getEmail(), updateDTO);
+
+        assertNotNull(updatedUser);
+        assertEquals("Raju kumar", updatedUser.fullName());
+        assertEquals("newemail@gmail.com", updatedUser.email());
+        assertEquals("9876543211", updatedUser.phone());
+        assertEquals(28, updatedUser.age());
+        assertEquals(BloodGroup.A_POS, updatedUser.bloodGroup());
+        assertEquals("Hyderabad", updatedUser.city());
+        assertEquals("Madhapur", updatedUser.address());
+        assertFalse(updatedUser.isAvailable());
+        assertEquals(LocalDate.of(2024, 1, 15), updatedUser.lastDonationDate());
+
+        verify(userRepository, times(1)).save(user);
+    }
+
+    @Test
+    void updateUserDetails_WhenUserDoesNotExist_ThenThrowException() {
+        UpdateUserDTO updateDTO = new UpdateUserDTO(
+                "Raju",
+                "newemail@gmail.com",
+                "9876543211",
+                28,
+                BloodGroup.A_POS,
+                "Hyderabad",
+                "Madhapur",
+                false,
+                LocalDate.now()
+        );
+
+        when(userRepository.findByEmail("nonexistent@gmail.com")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                userService.updateUserDetails("nonexistent@gmail.com", updateDTO));
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void updateUserDetails_WhenEmailAlreadyExists_ThenThrowException() {
+        User user = createValidUser();
+        UpdateUserDTO updateDTO = new UpdateUserDTO(
+                "Raju",
+                "taken@gmail.com",
+                "9876543211",
+                28,
+                BloodGroup.A_POS,
+                "Hyderabad",
+                "Madhapur",
+                false,
+                LocalDate.now()
+        );
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.existsByEmail("taken@gmail.com")).thenReturn(true);
+
+        assertThrows(UserAlreadyExistsException.class, () ->
+                userService.updateUserDetails(user.getEmail(), updateDTO));
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void changePassword_WhenValidDetails_ThenSuccess() {
+        User user = createValidUser();
+        PasswordDTO passwordDTO = new PasswordDTO("newPassword123", "newPassword123");
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("newPassword123")).thenReturn("encodedPassword123");
+
+        userService.changePassword(user.getEmail(), passwordDTO);
+
+        assertEquals("encodedPassword123", user.getPassword());
+        verify(passwordEncoder, times(1)).encode("newPassword123");
+        verify(userRepository, times(1)).save(user);
+    }
+
+    @Test
+    void changePassword_WhenUserDoesNotExist_ThenThrowException() {
+        PasswordDTO passwordDTO = new PasswordDTO("newPassword123", "newPassword123");
+
+        when(userRepository.findByEmail("nonexistent@gmail.com")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                userService.changePassword("nonexistent@gmail.com", passwordDTO));
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void changePassword_WhenPasswordsDoNotMatch_ThenThrowException() {
+        User user = createValidUser();
+        PasswordDTO passwordDTO = new PasswordDTO("newPassword123", "differentPassword123");
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+                userService.changePassword(user.getEmail(), passwordDTO));
+
+        assertEquals("New password and confirm password do not match", exception.getMessage());
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void changePassword_WhenNewPasswordSameAsCurrentPassword_ThenThrowException() {
+        User user = createValidUser();
+        PasswordDTO passwordDTO = new PasswordDTO("000000", "000000");
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+                userService.changePassword(user.getEmail(), passwordDTO));
+
+        assertEquals("New password cannot be the same as your current password.", exception.getMessage());
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
 
     @Test
     void getUserStats_WhenUserExists_ReturnAggregatedCounts() {
@@ -154,6 +301,7 @@ class UserServiceTest {
 
     private User createValidUser() {
         return User.builder()
+                .id(1L)
                 .fullName("Uday Kumar")
                 .email("uday@gmail.com")
                 .password("000000")

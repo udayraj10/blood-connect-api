@@ -2,18 +2,26 @@ package com.uday.blood_connect.service;
 
 import com.uday.blood_connect.dto.request.BloodRequestDTO;
 import com.uday.blood_connect.dto.response.BloodRequestResponseDTO;
+import com.uday.blood_connect.dto.response.MatchResultsDTO;
 import com.uday.blood_connect.entity.BloodRequest;
 import com.uday.blood_connect.entity.DonationOffer;
 import com.uday.blood_connect.entity.User;
 import com.uday.blood_connect.enums.*;
 import com.uday.blood_connect.exception.RequestAlreadyFulFilledException;
+import com.uday.blood_connect.exception.ResourceEmptyException;
 import com.uday.blood_connect.exception.ResourceNotFoundException;
+import com.uday.blood_connect.exception.UnauthorizedActionException;
 import com.uday.blood_connect.repository.BloodRequestRepository;
+import com.uday.blood_connect.repository.DonationOfferRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,6 +36,9 @@ public class BloodRequestServiceTest {
 
     @Mock
     private BloodRequestRepository bloodRequestRepository;
+
+    @Mock
+    private DonationOfferRepository donationOfferRepository;
 
     @Mock
     private UserService userService;
@@ -59,6 +70,101 @@ public class BloodRequestServiceTest {
 
         verify(bloodRequestRepository, times(1)).save(any(BloodRequest.class));
         verify(matchingService, times(1)).findMatchingUsers(any(BloodRequest.class), eq(user));
+    }
+
+    @Test
+    void getDonorsForRequest_WhenDonorsFound_ReturnPageOfMatchResults() {
+        User requester = createValidUser();
+        requester.setId(1L);
+
+        User donor = createValidUser();
+        donor.setId(2L);
+        donor.setFullName("Donor Kumar");
+        donor.setEmail("donor@gmail.com");
+        donor.setCity("Chennai");
+        donor.setBloodGroup(BloodGroup.O_POS);
+
+        BloodRequest bloodRequest = createValidBloodRequest(requester);
+        bloodRequest.setId(10L);
+
+        DonationOffer offer = createValidDonationOffer(donor, bloodRequest);
+        offer.setId(100L);
+
+        PageRequest pageable = PageRequest.of(0, 5, Sort.by("offeredAt").ascending());
+        Page<DonationOffer> offerPage = new PageImpl<>(List.of(offer), pageable, 1);
+
+        when(userService.getUserByEmail(requester.getEmail())).thenReturn(requester);
+        when(bloodRequestRepository.findById(bloodRequest.getId())).thenReturn(Optional.of(bloodRequest));
+        when(donationOfferRepository.findByBloodRequestId(bloodRequest.getId(), pageable)).thenReturn(offerPage);
+
+        Page<MatchResultsDTO> result = bloodRequestService.getDonorsForRequest(bloodRequest.getId(), requester.getEmail(), 0, 5);
+
+        assertNotNull(result);
+        assertEquals(1, result.getTotalElements());
+
+        MatchResultsDTO matchDTO = result.getContent().getFirst();
+        assertEquals(offer.getId(), matchDTO.id());
+        assertEquals(donor.getFullName(), matchDTO.fullName());
+        assertEquals(donor.getCity(), matchDTO.city());
+        assertEquals(donor.getBloodGroup(), matchDTO.bloodGroup());
+        assertEquals(offer.getStatus(), matchDTO.offerStatus());
+        assertEquals(offer.getOfferedAt(), matchDTO.offeredAt());
+        assertEquals(offer.getRespondedAt(), matchDTO.respondedAt());
+
+        verify(donationOfferRepository, times(1)).findByBloodRequestId(bloodRequest.getId(), pageable);
+    }
+
+    @Test
+    void getDonorsForRequest_WhenRequestNotFound_ThrowsException() {
+        User requester = createValidUser();
+        requester.setId(1L);
+
+        when(userService.getUserByEmail(requester.getEmail())).thenReturn(requester);
+        when(bloodRequestRepository.findById(10L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                bloodRequestService.getDonorsForRequest(10L, requester.getEmail(), 0, 5));
+
+        verify(donationOfferRepository, never()).findByBloodRequestId(anyLong(), any());
+    }
+
+    @Test
+    void getDonorsForRequest_WhenUserIsNotOwner_ThrowsException() {
+        User requester = createValidUser();
+        requester.setId(1L);
+
+        User unauthorizedUser = createValidUser();
+        unauthorizedUser.setId(2L);
+        unauthorizedUser.setEmail("unauthorized@gmail.com");
+
+        BloodRequest bloodRequest = createValidBloodRequest(requester);
+        bloodRequest.setId(10L);
+
+        when(userService.getUserByEmail(unauthorizedUser.getEmail())).thenReturn(unauthorizedUser);
+        when(bloodRequestRepository.findById(bloodRequest.getId())).thenReturn(Optional.of(bloodRequest));
+
+        assertThrows(UnauthorizedActionException.class, () ->
+                bloodRequestService.getDonorsForRequest(bloodRequest.getId(), unauthorizedUser.getEmail(), 0, 5));
+
+        verify(donationOfferRepository, never()).findByBloodRequestId(anyLong(), any());
+    }
+
+    @Test
+    void getDonorsForRequest_WhenNoDonorsFound_ThrowsException() {
+        User requester = createValidUser();
+        requester.setId(1L);
+
+        BloodRequest bloodRequest = createValidBloodRequest(requester);
+        bloodRequest.setId(10L);
+
+        PageRequest pageable = PageRequest.of(0, 5, Sort.by("offeredAt").ascending());
+
+        when(userService.getUserByEmail(requester.getEmail())).thenReturn(requester);
+        when(bloodRequestRepository.findById(bloodRequest.getId())).thenReturn(Optional.of(bloodRequest));
+        when(donationOfferRepository.findByBloodRequestId(bloodRequest.getId(), pageable)).thenReturn(Page.empty(pageable));
+
+        assertThrows(ResourceEmptyException.class, () ->
+                bloodRequestService.getDonorsForRequest(bloodRequest.getId(), requester.getEmail(), 0, 5));
     }
 
     @Test
