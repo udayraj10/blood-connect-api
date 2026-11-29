@@ -42,8 +42,8 @@ public class BloodRequestService {
                 .message(StringUtils.capitalizeFirstOnly(bloodRequestDTO.message()))
                 .build();
 
+        matchingService.findMatchingUsers(bloodRequest, requester);
         BloodRequest savedBloodRequest = bloodRequestRepository.save(bloodRequest);
-        matchingService.findMatchingUsers(savedBloodRequest, requester);
 
         return mapToDTO(savedBloodRequest);
     }

@@ -16,10 +16,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MatchingService {
 
-    private final DonationOfferRepository donationOfferRepository;
     private final UserRepository userRepository;
 
-    public void findMatchingUsers(BloodRequest bloodRequest, User requester) {
+    public int findMatchingUsers(BloodRequest bloodRequest, User requester) {
 
         List<User> matchedUsers = userRepository.findByBloodGroupAndCityIgnoreCaseAndIsAvailable(
                         bloodRequest.getBloodGroup(),
@@ -28,16 +27,13 @@ public class MatchingService {
                 ).stream()
                 .filter(user -> !user.getId().equals(requester.getId())) // Exclude requester
                 .toList();
-
-        if (!matchedUsers.isEmpty()) {
-            createOffersForMatches(bloodRequest, matchedUsers);
-        } else {
+        if (matchedUsers.isEmpty()) {
             throw new ResourceNotFoundException("No matching donors found for the blood request.");
         }
+        return createOffersForMatches(bloodRequest, matchedUsers);
     }
 
-    private void createOffersForMatches(BloodRequest bloodRequest, List<User> matchedUsers) {
-
+    private int createOffersForMatches(BloodRequest bloodRequest, List<User> matchedUsers) {
         List<DonationOffer> offers = matchedUsers.stream()
                 .map(user -> DonationOffer.builder()
                         .donor(user)
@@ -45,7 +41,7 @@ public class MatchingService {
                         .status(OfferStatus.PENDING)
                         .build())
                 .toList();
-
-        donationOfferRepository.saveAll(offers);
+        bloodRequest.getDonationOffers().addAll(offers);
+        return bloodRequest.getDonationOffers().size();
     }
 }
