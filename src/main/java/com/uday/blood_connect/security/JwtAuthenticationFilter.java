@@ -36,6 +36,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+//            to pass public requests to authorization filter
             filterChain.doFilter(request, response);
             return;
         }
@@ -66,7 +67,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (ExpiredJwtException | MalformedJwtException | SignatureException | UnsupportedJwtException |
                  UsernameNotFoundException e) {
             handlerExceptionResolver.resolveException(request, response, null, e);
-            return;
         }
     }
 }
