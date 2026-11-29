@@ -208,38 +208,6 @@ This greatly improves usability compared to exact SQL equality matching.
 
 ---
 
-## Graceful Handling of Empty Search Results
-
-Initially, searching by city or blood group could result in a `404 Resource Not Found` exception when no matching users existed.
-
-Instead of treating an empty result set as an application error, the search implementation was redesigned.
-
-### Previous Behavior
-
-```
-GET /users/search?query=Delhi
-
-404 Not Found
-```
-
-### Improved Behavior
-
-```
-GET /users/search?query=Delhi
-
-200 OK
-
-[]
-```
-
-This approach aligns with REST best practices:
-
-* Empty search results are valid responses.
-* Clients no longer need exception handling for normal search scenarios.
-* APIs become predictable and easier to consume.
-
----
-
 ## Pagination
 
 List and search endpoints return results in pages instead of loading every record at once. By default, each response returns 10 records from the first page.
