@@ -5,7 +5,6 @@ import com.uday.blood_connect.exception.RequestAlreadyFulFilledException;
 import lombok.*;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalDateTime;
@@ -23,22 +22,18 @@ public class DonationOffer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotNull(message = "Donor ID is required")
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "donor_id", nullable = false)
     private User donor;
 
-    @NotNull(message = "Blood request ID is required")
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "blood_request_id", nullable = false)
     private BloodRequest bloodRequest;
 
-    @NotNull(message = "Status is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OfferStatus status;
 
-    @NotNull(message = "Offered at timestamp is required")
     @Column(nullable = false, updatable = false)
     private LocalDateTime offeredAt;
 
@@ -62,7 +57,6 @@ public class DonationOffer {
                     "Blood request already accepted by another donor."
             );
         }
-
         this.status = OfferStatus.ACCEPTED;
         this.respondedAt = LocalDateTime.now();
     }

@@ -6,7 +6,6 @@ import com.uday.blood_connect.enums.Role;
 import lombok.*;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,52 +25,35 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank(message = "Full name is required")
-    @Size(min = 2, max = 100, message = "Full name must be between 2 and 100 characters")
     @Column(nullable = false)
     private String fullName;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email should be valid")
     @Column(nullable = false, unique = true)
     private String email;
 
-    @NotBlank(message = "Password is required")
-    @Size(min = 6, message = "Password must be at least 6 characters")
     @Column(nullable = false)
     private String password;
 
-    @NotNull(message = "Age is required")
     @Column(nullable = false)
-    @Positive(message = "Age must be a positive number")
     private Integer age;
 
-    @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "^[0-9]{10,20}$", message = "Phone number must be between 10 and 20 digits")
     @Column(nullable = false)
     private String phone;
 
-    @NotNull(message = "Blood group is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BloodGroup bloodGroup;
 
-    @NotBlank(message = "City is required")
-    @Size(max = 100, message = "City must not exceed 100 characters")
     @Column(nullable = false)
     private String city;
 
-    @NotBlank(message = "Address is required")
-    @Size(max = 255, message = "Address must not exceed 255 characters")
     @Column(nullable = false)
     private String address;
 
-    @NotNull(message = "Account type is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AccountType accountType;
 
-    @NotNull(message = "Role is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
@@ -91,7 +73,6 @@ public class User {
     @OneToMany(mappedBy = "donor", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DonationOffer> donationOffers = new ArrayList<>();
 
-    @NotNull
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

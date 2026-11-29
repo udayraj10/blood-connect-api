@@ -9,7 +9,6 @@ import com.uday.blood_connect.exception.UnauthorizedActionException;
 import lombok.*;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,39 +27,32 @@ public class BloodRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotNull(message = "Requester ID is required")
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "requester_id", nullable = false)
     private User requester;
 
-    @NotNull(message = "Blood group is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BloodGroup bloodGroup;
 
-    @NotBlank(message = "City is required")
-    @Size(max = 100, message = "City must not exceed 100 characters")
     @Column(nullable = false)
     private String city;
 
-    @NotNull(message = "Urgency level is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UrgencyLevel urgencyLevel;
 
-    @NotNull(message = "Status is required")
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RequestStatus status;
 
-    @Size(max = 500, message = "Message must not exceed 500 characters")
     @Column(nullable = true)
     private String message;
 
+    @Builder.Default
     @OneToMany(mappedBy = "bloodRequest", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DonationOffer> donationOffers = new ArrayList<>();
 
-    @NotNull(message = "Created at timestamp is required")
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -78,7 +70,6 @@ public class BloodRequest {
 
     public void cancelRequest() {
         ensureOpenStatus();
-
         this.setStatus(RequestStatus.CANCELLED);
         if (this.donationOffers != null) {
             this.donationOffers.forEach(o -> o.setStatus(OfferStatus.CANCELLED));
@@ -95,7 +86,6 @@ public class BloodRequest {
 
     public void fulfillRequest() {
         ensureOpenStatus();
-
         this.setStatus(RequestStatus.FULFILLED);
     }
 }
