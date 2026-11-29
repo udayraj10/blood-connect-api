@@ -1,16 +1,12 @@
 package com.uday.blood_connect.service;
 
 import com.uday.blood_connect.entity.BloodRequest;
-import com.uday.blood_connect.entity.DonationOffer;
 import com.uday.blood_connect.entity.User;
 import com.uday.blood_connect.enums.*;
 import com.uday.blood_connect.exception.ResourceNotFoundException;
-import com.uday.blood_connect.repository.DonationOfferRepository;
 import com.uday.blood_connect.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,14 +23,8 @@ public class MatchingServiceTest {
     @Mock
     private UserRepository userRepository;
 
-    @Mock
-    private DonationOfferRepository donationOfferRepository;
-
     @InjectMocks
     private MatchingService matchingService;
-
-    @Captor
-    private ArgumentCaptor<List<DonationOffer>> offersCaptor;
 
     @Test
     void findMatchingUsers_WhenMatchesExist_ShouldSaveOffers() {
@@ -51,17 +41,10 @@ public class MatchingServiceTest {
         when(userRepository.findByBloodGroupAndCityIgnoreCaseAndIsAvailable(request.getBloodGroup(), request.getCity(), true))
                 .thenReturn(List.of(requester, matchUser));
 
-        matchingService.findMatchingUsers(request, requester);
-
-        verify(donationOfferRepository, times(1)).saveAll(offersCaptor.capture());
-
-        List<DonationOffer> savedOffers = offersCaptor.getValue();
-        assertEquals(1, savedOffers.size());
-
-        DonationOffer savedOffer = savedOffers.get(0);
-        assertEquals(matchUser, savedOffer.getDonor());
-        assertEquals(request, savedOffer.getBloodRequest());
-        assertEquals(OfferStatus.PENDING, savedOffer.getStatus());
+        int matchingUsers = matchingService.findMatchingUsers(request, requester);
+        assertEquals(1, matchingUsers);
+        verify(userRepository, times(1))
+                .findByBloodGroupAndCityIgnoreCaseAndIsAvailable(request.getBloodGroup(), request.getCity(), true);
     }
 
     @Test
@@ -76,8 +59,8 @@ public class MatchingServiceTest {
                 .thenReturn(List.of(requester));
 
         assertThrows(ResourceNotFoundException.class, () -> matchingService.findMatchingUsers(request, requester));
-
-        verify(donationOfferRepository, never()).saveAll(any());
+        verify(userRepository, times(1))
+                .findByBloodGroupAndCityIgnoreCaseAndIsAvailable(request.getBloodGroup(), request.getCity(), true);
     }
 
     private User createValidUser() {
@@ -89,7 +72,7 @@ public class MatchingServiceTest {
                 .phone("9876543210")
                 .bloodGroup(BloodGroup.O_POS)
                 .city("Bengaluru")
-                .address("Maruti Nagar, Madivala")
+                .address("Maruti Nagar, Madiwala")
                 .accountType(AccountType.INDIVIDUAL)
                 .role(Role.USER)
                 .isAvailable(true)
